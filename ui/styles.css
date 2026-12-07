@@ -1,0 +1,586 @@
+/* ==========================================================================
+   TDOA GEOLOCATOR — MINIMAL CAD WORKBENCH + GOOGLE MAPS OVERLAY
+   Portfolio tokens (Light & Dark), hairline borders, generous breathing room
+   ========================================================================== */
+
+:root,
+[data-theme="light"] {
+  --bg-primary: #FFFFFF;
+  --bg-secondary: #FAFAFA;
+  --grid-line: #ECECEF;
+  --grid-major: #DFDFE4;
+  --line-primary: #09090B;
+  --line-muted: #71717A;
+  --accent-green: #16A34A;
+  --accent-crimson: #DC2626;
+}
+
+[data-theme="dark"] {
+  --bg-primary: #09090B;
+  --bg-secondary: #101013;
+  --grid-line: #1E1E22;
+  --grid-major: #2C2C32;
+  --line-primary: #FAFAFA;
+  --line-muted: #8E8E98;
+  --accent-green: #22C55E;
+  --accent-crimson: #EF4444;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+  background-color: var(--bg-primary);
+  color: var(--line-primary);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ==========================================================================
+   SHELL & MINIMAL HEADER
+   ========================================================================== */
+.workbench-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  width: 100vw;
+}
+
+.workbench-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--grid-line);
+  background-color: var(--bg-primary);
+  flex-shrink: 0;
+}
+
+.header-left,
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.brand-logo {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  display: block;
+}
+
+[data-theme="dark"] .brand-logo {
+  filter: invert(1);
+}
+
+.workbench-title {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-weight: 600;
+  font-size: 0.94rem;
+  letter-spacing: -0.02em;
+}
+
+/* Minimal Segmented Tabs */
+.mode-tabs,
+.surface-switch {
+  display: inline-flex;
+  gap: 3px;
+  padding: 2px;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--grid-line);
+  border-radius: 6px;
+}
+
+.mode-tab,
+.surface-btn {
+  appearance: none;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  padding: 4px 10px;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--line-muted);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.mode-tab.active,
+.surface-btn.active {
+  background-color: var(--line-primary);
+  color: var(--bg-primary);
+}
+
+.mode-tab:hover:not(.active),
+.surface-btn:hover:not(.active) {
+  color: var(--line-primary);
+}
+
+.status-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.68rem;
+  color: var(--line-muted);
+}
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--accent-green);
+}
+
+.status-inline.busy .status-dot {
+  background-color: #F59E0B;
+}
+
+.ghost-btn {
+  appearance: none;
+  background: transparent;
+  border: 1px solid var(--grid-major);
+  border-radius: 5px;
+  padding: 4px 10px;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 0.73rem;
+  font-weight: 500;
+  color: var(--line-muted);
+  cursor: pointer;
+}
+
+.ghost-btn:hover {
+  color: var(--line-primary);
+  border-color: var(--line-primary);
+}
+
+/* ==========================================================================
+   SPLIT WORKSPACE
+   ========================================================================== */
+.workbench-grid {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Left Canvas / Map Pane */
+.canvas-pane {
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--grid-line);
+  min-height: 0;
+  min-width: 0;
+}
+
+.canvas-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--grid-line);
+  background-color: var(--bg-primary);
+}
+
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mini-btn {
+  appearance: none;
+  background: transparent;
+  border: 1px solid var(--grid-major);
+  border-radius: 5px;
+  color: var(--line-primary);
+  padding: 4px 10px;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 0.74rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.mini-btn:hover {
+  border-color: var(--line-primary);
+}
+
+.mini-btn.solid {
+  background-color: var(--line-primary);
+  border-color: var(--line-primary);
+  color: var(--bg-primary);
+}
+
+.mini-btn.solid:hover {
+  opacity: 0.86;
+}
+
+.mini-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.69rem;
+  color: var(--line-muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+.mini-toggle input {
+  accent-color: var(--line-primary);
+  cursor: pointer;
+}
+
+.canvas-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background-color: var(--bg-primary);
+  overflow: hidden;
+}
+
+#tdoa-canvas,
+.map-surface {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#tdoa-canvas {
+  cursor: crosshair;
+}
+
+/* Google Maps API Key Overlay */
+.maps-key-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--bg-secondary);
+  z-index: 10;
+  padding: 20px;
+}
+
+.maps-key-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 22px;
+  background-color: var(--bg-primary);
+  border: 1px solid var(--grid-major);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.maps-key-desc {
+  font-size: 0.72rem;
+  line-height: 1.6;
+  color: var(--line-muted);
+}
+
+.maps-key-desc code {
+  color: var(--line-primary);
+}
+
+.maps-key-row {
+  display: flex;
+  gap: 8px;
+}
+
+.maps-key-input {
+  flex: 1;
+  padding: 6px 10px;
+  border: 1px solid var(--grid-major);
+  border-radius: 5px;
+  background-color: var(--bg-secondary);
+  color: var(--line-primary);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  outline: none;
+}
+
+.maps-key-input:focus {
+  border-color: var(--line-primary);
+}
+
+/* ==========================================================================
+   MINIMAL RIGHT TELEMETRY SIDEBAR
+   ========================================================================== */
+.telemetry-pane {
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-secondary);
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.tele-section {
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--grid-line);
+}
+
+.tele-section.grow {
+  flex: 1;
+  border-bottom: none;
+}
+
+.tele-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.tele-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--line-primary);
+}
+
+.section-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--line-muted);
+  flex-shrink: 0;
+}
+
+.tele-meta {
+  font-size: 0.71rem;
+  color: var(--line-muted);
+}
+
+/* Flat Position Readout */
+.stat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stat-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stat-key {
+  font-size: 0.76rem;
+  color: var(--line-muted);
+}
+
+.stat-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.8rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-val.gps-val {
+  font-size: 0.72rem;
+}
+
+.stat-val.strong {
+  font-weight: 600;
+}
+
+.stat-val.accent {
+  color: var(--accent-green);
+  font-weight: 600;
+}
+
+/* Clean Borderless Table */
+.tele-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.73rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.tele-table th {
+  text-align: left;
+  padding: 0 4px 8px 0;
+  font-size: 0.69rem;
+  font-weight: 500;
+  color: var(--line-muted);
+  border-bottom: 1px solid var(--grid-line);
+}
+
+.tele-table td {
+  font-family: 'JetBrains Mono', monospace;
+  padding: 6px 4px 6px 0;
+}
+
+.pair-swatch {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+/* Flat Mic List */
+.mic-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.mic-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 0;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.73rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.mic-row-left,
+.mic-row-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mic-tag {
+  font-weight: 600;
+  min-width: 24px;
+}
+
+.mic-dist {
+  color: var(--line-muted);
+  font-size: 0.68rem;
+}
+
+.mic-del-btn {
+  appearance: none;
+  background: transparent;
+  border: none;
+  color: var(--line-muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.9rem;
+  line-height: 1;
+  padding: 2px 4px;
+  cursor: pointer;
+  opacity: 0.45;
+}
+
+.mic-del-btn:hover:not(:disabled) {
+  color: var(--accent-crimson);
+  opacity: 1;
+}
+
+.mic-del-btn:disabled {
+  opacity: 0.15;
+  cursor: not-allowed;
+}
+
+/* ==========================================================================
+   LIVE / SAVED WAVS TAB
+   ========================================================================== */
+.live-view {
+  flex: 1;
+  padding: 32px 24px;
+  overflow-y: auto;
+  background-color: var(--bg-primary);
+}
+
+.live-container {
+  max-width: 780px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.live-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.live-title {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin-bottom: 6px;
+}
+
+.live-desc {
+  font-size: 0.8rem;
+  line-height: 1.6;
+  color: var(--line-muted);
+  max-width: 560px;
+}
+
+.live-desc code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.74rem;
+  color: var(--line-primary);
+}
+
+.live-results {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 18px;
+}
+
+.live-card {
+  padding: 18px;
+  border: 1px solid var(--grid-line);
+  border-radius: 6px;
+  background-color: var(--bg-secondary);
+}
+
+.live-coord {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 1.3rem;
+  font-weight: 600;
+  margin: 12px 0 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 900px) {
+  .workbench-grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr 310px;
+  }
+  .canvas-pane {
+    border-right: none;
+    border-bottom: 1px solid var(--grid-line);
+  }
+  .live-results {
+    grid-template-columns: 1fr;
+  }
+}

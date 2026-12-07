@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TDOA Geolocator</title>
+  <link rel="icon" type="image/png" href="logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="workbench-shell">
+    <!-- Minimal Top Bar -->
+    <header class="workbench-header">
+      <div class="header-left">
+        <div class="brand-lockup">
+          <img src="logo.png" alt="TDOA Geolocator Logo" class="brand-logo" />
+          <h1 class="workbench-title">TDOA Geolocator</h1>
+        </div>
+        <div class="mode-tabs" role="tablist" aria-label="Mode">
+          <button type="button" class="mode-tab active" data-tab="sandbox" role="tab" aria-selected="true">Sandbox</button>
+          <button type="button" class="mode-tab" data-tab="live" role="tab" aria-selected="false">Live / WAVs</button>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <span class="status-inline" id="solver-status">
+          <span class="status-dot"></span>
+          <span id="solver-status-text">Synced</span>
+        </span>
+        <button type="button" class="ghost-btn" id="theme-toggle" aria-label="Toggle Theme">
+          <span id="theme-label">Dark</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Sandbox View -->
+    <main class="workbench-grid" id="sandbox-view">
+      <section class="canvas-pane" aria-label="2D Localization Plane">
+        <div class="canvas-toolbar">
+          <div class="toolbar-group">
+            <div class="surface-switch" role="group" aria-label="Plane View">
+              <button type="button" class="surface-btn active" data-surface="map">Google Maps</button>
+              <button type="button" class="surface-btn" data-surface="grid">2D Grid</button>
+            </div>
+            <button type="button" class="mini-btn solid" id="btn-add-mic">+ Mic</button>
+            <button type="button" class="mini-btn" id="btn-gen-mics">Randomize</button>
+            <button type="button" class="mini-btn" id="btn-reset-mics">Reset</button>
+            <button type="button" class="mini-btn" id="btn-save-wavs" title="Save mic0..micN WAVs into sample audio/">Save WAVs</button>
+          </div>
+          <div class="toolbar-group">
+            <button type="button" class="mini-btn" id="btn-map-type" title="Switch Road / Satellite">Satellite</button>
+            <label class="mini-toggle">
+              <input type="checkbox" id="toggle-hyperbolas" checked />
+              <span>Hyperbolas</span>
+            </label>
+            <label class="mini-toggle">
+              <input type="checkbox" id="toggle-rays" />
+              <span>Rays</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="canvas-stage" id="canvas-stage">
+          <!-- Google Maps Surface -->
+          <div id="google-map" class="map-surface"></div>
+
+          <!-- API Key Prompt Overlay (shown only when no Google Maps API key is saved yet) -->
+          <div id="maps-key-overlay" class="maps-key-overlay hidden">
+            <div class="maps-key-card">
+              <span class="tele-heading">Google Maps API Key</span>
+              <p class="maps-key-desc">
+                Paste your Google Maps JavaScript API key to project your local meter coordinates onto a real map. Saved locally in <code>.env</code> (gitignored).
+              </p>
+              <div class="maps-key-row">
+                <input type="password" id="maps-key-input" class="maps-key-input" placeholder="AIza..." autocomplete="off" />
+                <button type="button" class="mini-btn solid" id="btn-save-key">Connect</button>
+              </div>
+              <p class="tele-meta" id="maps-key-msg">Or switch to <strong>2D Grid</strong> above anytime.</p>
+            </div>
+          </div>
+
+          <!-- 2D CAD Grid Canvas Surface -->
+          <canvas id="tdoa-canvas" class="hidden"></canvas>
+        </div>
+      </section>
+
+      <!-- Minimal Right Telemetry Sidebar -->
+      <aside class="telemetry-pane" aria-label="Real-Time Telemetry">
+        <div class="tele-section">
+          <div class="tele-label-row">
+            <span class="tele-heading">
+              <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="8"></circle>
+                <line x1="22" y1="12" x2="18" y2="12"></line>
+                <line x1="6" y1="12" x2="2" y2="12"></line>
+                <line x1="12" y1="6" x2="12" y2="2"></line>
+                <line x1="12" y1="22" x2="12" y2="18"></line>
+              </svg>
+              Position
+            </span>
+            <span class="tele-meta" id="mic-count-badge">4 mics</span>
+          </div>
+
+          <div class="stat-list">
+            <div class="stat-row">
+              <span class="stat-key">Source (m)</span>
+              <span class="stat-val" id="val-true-pos">(3.00, 4.00)</span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-key">Estimate (m)</span>
+              <span class="stat-val strong" id="val-est-pos">(3.00, 4.00)</span>
+            </div>
+            <div class="stat-row" id="row-est-gps">
+              <span class="stat-key">Estimate GPS</span>
+              <span class="stat-val gps-val" id="val-est-gps">--</span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-key">Error</span>
+              <span class="stat-val accent" id="val-error">0.0 mm</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="tele-section">
+          <div class="tele-label-row">
+            <span class="tele-heading">
+              <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+              </svg>
+              Delays (ref M0)
+            </span>
+          </div>
+          <table class="tele-table">
+            <thead>
+              <tr>
+                <th>Pair</th>
+                <th>&Delta;t ms</th>
+                <th>&Delta;d m</th>
+                <th>Lag</th>
+              </tr>
+            </thead>
+            <tbody id="tdoa-table-body"></tbody>
+          </table>
+        </div>
+
+        <div class="tele-section grow">
+          <div class="tele-label-row">
+            <span class="tele-heading">
+              <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="2" width="6" height="12" rx="3"></rect>
+                <path d="M5 10a7 7 0 0 0 14 0"></path>
+                <line x1="12" y1="17" x2="12" y2="21"></line>
+                <line x1="8" y1="21" x2="16" y2="21"></line>
+              </svg>
+              Microphones
+            </span>
+            <span class="tele-meta">dbl-click to add</span>
+          </div>
+          <div class="mic-list" id="mic-list"></div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Live / Saved WAVs View -->
+    <main class="live-view hidden" id="live-view">
+      <div class="live-container">
+        <div class="live-head">
+          <div>
+            <h2 class="live-title">Saved WAVs &amp; Hardware Pipeline</h2>
+            <p class="live-desc">
+              Runs your unmodified <code>audio.py</code> &rarr; <code>correlation.py</code> &rarr; <code>locator.py</code> directly on <code>sample audio/</code>, isolated from the Sandbox.
+            </p>
+          </div>
+          <button type="button" class="mini-btn solid" id="btn-run-saved">Run on WAVs</button>
+        </div>
+
+        <p class="tele-meta" id="saved-wavs-list">Checking sample audio/...</p>
+
+        <div class="live-results">
+          <div class="live-card">
+            <span class="tele-heading">
+              <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="8"></circle>
+                <line x1="22" y1="12" x2="18" y2="12"></line>
+                <line x1="6" y1="12" x2="2" y2="12"></line>
+                <line x1="12" y1="6" x2="12" y2="2"></line>
+                <line x1="12" y1="22" x2="12" y2="18"></line>
+              </svg>
+              Estimated Source
+            </span>
+            <div class="live-coord" id="live-est-pos">--</div>
+            <p class="tele-meta" id="live-status-msg">No run yet.</p>
+          </div>
+
+          <div class="live-card">
+            <span class="tele-heading">
+              <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+              </svg>
+              Measured Delays
+            </span>
+            <table class="tele-table">
+              <thead>
+                <tr>
+                  <th>Pair</th>
+                  <th>&Delta;t ms</th>
+                  <th>&Delta;d m</th>
+                  <th>Lag</th>
+                </tr>
+              </thead>
+              <tbody id="live-table-body">
+                <tr><td colspan="4" class="tele-meta">--</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
